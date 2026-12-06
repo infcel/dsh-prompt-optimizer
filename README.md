@@ -82,6 +82,8 @@ dsh plugin --profile web add @infcel/dsh-prompt-optimizer
 
 「迭代」模式会多出一个输入框，写你这次的修改意图，例如「再短一点，保留变量，加一个「不做」清单」。它是改写指令，不是给模型的追问——插件不会替你执行。留空时点优化不会发请求，而是把光标落回这个输入框。
 
+输入框下面还有一行快捷词（再短一点 / 说得更具体 / 加「不做」清单 / 补输出格式 / 语气更直接）：点一下就把这句追加到指令后面，接着写也行；同一句点第二次不会重复叠加。
+
 ## 交互细节
 
 **选区。** 有选区就只把选中那截送给模型，回填也只替换那一截；没有选区就整段。
@@ -113,7 +115,7 @@ dsh plugin --profile web add @infcel/dsh-prompt-optimizer
 | 项目 | 值 |
 | --- | --- |
 | 入口按钮 | slot `conversation.input.right`，id `prompt-optimizer`，order 0 |
-| 浮层面板 | slot `conversation.input.overlay`，id `prompt-optimizer-panel`，order 20 |
+| 浮层面板 | slot `conversation.input.overlay`，id `prompt-optimizer-panel`，order 20；槽内只放一个 0 高锚点，面板本体 `createPortal` 到 `body` 并 `position:fixed` |
 | 模型调用 | Host `llm.stream()` + `agentDefaultModel.currentSelection()` |
 | 路由 | `GET /api/dsh-prompt-optimizer/meta`、`POST …/classify`、`POST …/optimize`（SSE） |
 | 客户端解析 | SSE 帧解析内联在 `client.js`，单测按 1 字节切分验证 |
@@ -122,7 +124,7 @@ dsh plugin --profile web add @infcel/dsh-prompt-optimizer
 
 ![深色主题下的同一面板](https://raw.githubusercontent.com/infcel/dsh-prompt-optimizer/main/docs/panel-dark.png?v=2)
 
-**影响范围。** 只往两个 composer 子槽各注册一项；不替换宿主节点，不 append 到 `document.body`；样式只用 `--dsw-alias-*` / `--dsw-*` token，`<style data-plugin>` 由 `ctx.effect` 注入并随卸载移除；不注册 window 级键盘监听；不访问外部网络，只发同源 `/api/dsh-prompt-optimizer/*`。
+**影响范围。** 只往两个 composer 子槽各注册一项；面板本体经 `createPortal` 挂到 `document.body`（宿主把 composer 放在 `overflow:auto` 的滚动容器里，fixed 浮层必须 portal，否则会被裁），不替换不搬动宿主 React 节点；样式只用 `--dsw-alias-*` / `--dsw-*` token，`<style data-plugin>` 由 `ctx.effect` 注入并随卸载移除；不注册 window 级键盘监听（只有 portal 定位用的 `resize`、`scroll` 与 `ResizeObserver`，随卸载解绑）；不访问外部网络，只发同源 `/api/dsh-prompt-optimizer/*`。
 
 ## 失败与降级
 
@@ -164,7 +166,7 @@ dsh plugin --profile web add @infcel/dsh-prompt-optimizer
 ## 开发与测试
 
 ```
-node --test test/*.test.mjs                                    # 48 passing
+node --test test/*.test.mjs                                    # 49 passing
 node plugin-dev/scripts/plugin-check.mjs dsh-prompt-optimizer  # 1 PASS / 0 WARN / 0 FAIL
 node --check index.js lib/*.js client.js
 ```
@@ -183,6 +185,8 @@ node --check index.js lib/*.js client.js
 - 生成期间改草稿会被拦下，可显式覆盖；
 - 替换后一次 ⌘Z 还原；⌘↵ 直接替换（Windows 为 Ctrl+Z / Ctrl+↵）；
 - 宿主没有模型时进「未提供模型服务」态，不发请求；
+- 面板挂在输入框上方，草稿加行把输入框顶高时面板跟着上移，窗口变矮也不会被滚出可视区；
+- 迭代模式的快捷词点一次追加、再点同一句不重复；
 - 重启后 `fiberPhase=active`，两个 slot occupant 各就位（1.1.0 复核）。
 
 **还没验的**：超过 2 万字的草稿（预检逻辑有单测，真机提示未走过）、上游 429 的真实触发（用注入方式验过错误态）。

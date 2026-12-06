@@ -7,10 +7,23 @@
 ## 门禁命令
 
 ```
-node --test test/*.test.mjs                                  # 48 条
+node --test test/*.test.mjs                                  # 49 条
 node ../plugin-dev/scripts/plugin-check.mjs . --strict        # 0 WARN / 0 FAIL
 node ../plugin-dev/scripts/plugin-check.mjs <tgz 解包目录> --strict
 ```
+
+## 未发布（待 1.1.3）
+
+| 日期 | 验证项 | 结果 |
+| --- | --- | --- |
+| 2026-12-06 | 单测 48 条 → 通过（portal 改动补 `react-dom` 桩） | 通过 |
+| 2026-12-06 | 真机（临时 web profile，DSH 0.2.2-rc.5）：面板改 portal + fixed 后父节点为 `body`，`top=99`、与输入框间隔 8px | 通过 |
+| 2026-12-06 | 真机：草稿加 14 行把输入框顶高，面板跟随上移，间隔仍是 8px（`ResizeObserver` 生效） | 通过 |
+| 2026-12-06 | 真机：把面板 `max-height` 压到 150px，顶部仍可见，不再被 `scroll-body` 切头 | 通过 |
+| 2026-12-06 | 真机：迭代模式快捷词点第 2、4 个 → `说得更具体；补输出格式`，焦点回输入框；手动续写后再点第 1 个 → 正确追加 | 通过 |
+| 2026-12-06 | 单测 49 条（新增快捷词去重六种情况） | 通过 |
+
+**未验**：真实窗口缩到很矮（只压 `max-height` 模拟过）、超长结果下的内部滚动没有逐帧看过。
 
 ## 1.0.0
 

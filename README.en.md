@@ -82,6 +82,8 @@ Auto-mode rules live in one place only — `lib/heuristic.js` on the host; the c
 
 Iterate mode adds one more input for your instruction, e.g. "shorter, keep the variables, add a don't-do list". It is a rewrite instruction, not a follow-up to the model — the plugin won't execute it. Leave it empty and the panel focuses that field instead of sending a request.
 
+Below that input sits a row of shortcuts (Shorter / More specific / Add a don't list / Spell out output format / More direct): clicking one appends it to the instruction, so you can keep typing or stack another; clicking the same one twice does not duplicate it.
+
 ## Interaction details
 
 **Selection.** With a selection, only that span goes to the model and only that span is replaced; without one, the whole draft.
@@ -113,7 +115,7 @@ Model selection order: current default selection → first model of that provide
 | Item | Value |
 | --- | --- |
 | Entry button | slot `conversation.input.right`, id `prompt-optimizer`, order 0 |
-| Floating panel | slot `conversation.input.overlay`, id `prompt-optimizer-panel`, order 20 |
+| Floating panel | slot `conversation.input.overlay`, id `prompt-optimizer-panel`, order 20; the slot holds only a zero-height anchor, the panel itself is `createPortal`-ed to `body` with `position:fixed` |
 | Model calls | host `llm.stream()` + `agentDefaultModel.currentSelection()` |
 | Routes | `GET /api/dsh-prompt-optimizer/meta`, `POST …/classify`, `POST …/optimize` (SSE) |
 | Client parsing | SSE framing is inlined in `client.js`; unit tests feed it one byte at a time |
@@ -122,7 +124,7 @@ Model selection order: current default selection → first model of that provide
 
 ![The same panel in dark mode](https://raw.githubusercontent.com/infcel/dsh-prompt-optimizer/main/docs/panel-dark.png?v=2)
 
-**Footprint.** Two registrations, one per composer sub-slot. It doesn't replace host nodes, never appends to `document.body`, styles only with `--dsw-alias-*` / `--dsw-*` tokens, injects its `<style data-plugin>` through `ctx.effect` so it goes away on unload, registers no window-level keyboard listeners, and talks to nothing but same-origin `/api/dsh-prompt-optimizer/*`.
+**Footprint.** Two registrations, one per composer sub-slot. The panel itself is `createPortal`-ed to `document.body` — the host keeps the composer inside an `overflow:auto` scroll container, so a fixed overlay has to portal or it gets clipped. Host React nodes are never replaced or moved. Styles use only `--dsw-alias-*` / `--dsw-*` tokens, the `<style data-plugin>` is injected via `ctx.effect` and removed on unload, and only `resize`, `scroll` and a `ResizeObserver` are bound for positioning (all released on unload). Nothing but same-origin `/api/dsh-prompt-optimizer/*` is contacted.
 
 ## Failure and degradation
 
@@ -164,7 +166,7 @@ Model selection order: current default selection → first model of that provide
 ## Development and tests
 
 ```
-node --test test/*.test.mjs                                    # 48 passing
+node --test test/*.test.mjs                                    # 49 passing
 node plugin-dev/scripts/plugin-check.mjs dsh-prompt-optimizer  # 1 PASS / 0 WARN / 0 FAIL
 node --check index.js lib/*.js client.js
 ```
@@ -183,6 +185,8 @@ Verified on a real host (DSH Desktop, light and dark themes):
 - editing the draft during generation is blocked and can be explicitly overridden;
 - one ⌘Z restores the original; ⌘↵ replaces directly (Ctrl+Z / Ctrl+↵ on Windows);
 - with no model in the host it enters the "no model service" state and sends nothing;
+- the panel sits above the composer and follows it upward when the draft grows, so a short window no longer pushes it out of view;
+- iterate shortcuts append once and never duplicate on a second click;
 - after a restart `fiberPhase=active` and both slot occupants are in place (rechecked on 1.1.0).
 
 **Not verified yet**: drafts over 20,000 characters (the guard has unit tests, the real hint was never triggered) and an actual upstream 429 (the error state was verified by injection).
