@@ -20,10 +20,17 @@ const React = {
 	useSyncExternalStore: () => undefined,
 	useRef: () => ({ current: null }),
 	useEffect: () => undefined,
+	useLayoutEffect: () => undefined,
+	useState: (initial) => [initial, () => undefined],
+};
+
+const ReactDOM = {
+	createPortal: (node) => node,
 };
 
 const requireStub = (id) => {
 	if (id === 'react') return React;
+	if (id === 'react-dom') return ReactDOM;
 	throw new Error(`unexpected require(${id})`);
 };
 

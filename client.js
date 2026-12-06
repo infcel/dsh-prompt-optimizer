@@ -2,6 +2,7 @@ window.__ModuleLoader__.load({
 	id: '@infcel/dsh-prompt-optimizer',
 	factory(require) {
 		const React = require('react');
+		const ReactDOM = require('react-dom');
 		const h = React.createElement;
 
 		const NS = 'prompt-optimizer';
@@ -751,8 +752,63 @@ window.__ModuleLoader__.load({
 			const meta = useStore((snapshot) => snapshot.meta);
 			const busy = status === 'preparing' || status === 'streaming';
 			const canReplace = status === 'done' && text.trim() !== '';
+			const anchorRef = props.anchorRef;
+			const [box, setBox] = React.useState(null);
 
-			if (!open) return null;
+			// 面板以 position:fixed 挂在 body 上：宿主的 composer 在 scrollBody(overflow:auto) 里，
+			// 留在槽位内一旦高过卡片上方余量就会被裁掉（0.2.2-rc.5 实测 top=-66 被切）。
+			React.useLayoutEffect(() => {
+				if (!open) {
+					setBox(null);
+					return undefined;
+				}
+				const el = anchorRef && anchorRef.current;
+				if (!el) return undefined;
+				let raf = 0;
+				const measure = () => {
+					const rect = el.getBoundingClientRect();
+					if (!rect || !rect.width) return;
+					const width = Math.min(720, Math.max(280, rect.width - 24));
+					setBox({
+						width: Math.round(width),
+						left: Math.round(rect.left + (rect.width - width) / 2),
+						bottom: Math.round(window.innerHeight - rect.top + 8),
+						maxHeight: Math.max(240, Math.round(rect.top - 16)),
+					});
+				};
+				const schedule = () => {
+					if (raf) return;
+					raf = window.requestAnimationFrame(() => {
+						raf = 0;
+						measure();
+					});
+				};
+				measure();
+				window.addEventListener('resize', schedule);
+				window.addEventListener('scroll', schedule, true);
+				// anchor 只有 0 高，卡片自身变高（加附件、换行）时 anchor 尺寸不变，所以要观察卡片本体。
+				const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(schedule) : null;
+				if (observer) {
+					let target = el;
+					let node = el.parentElement;
+					for (let i = 0; node && i < 4; i += 1) {
+						if (node.getBoundingClientRect().height > 0) {
+							target = node;
+							break;
+						}
+						node = node.parentElement;
+					}
+					observer.observe(target);
+				}
+				return () => {
+					window.removeEventListener('resize', schedule);
+					window.removeEventListener('scroll', schedule, true);
+					if (observer) observer.disconnect();
+					if (raf) window.cancelAnimationFrame(raf);
+				};
+			}, [open, anchorRef]);
+
+			if (!open || !box) return null;
 
 			const copy = async () => {
 				try {
@@ -790,12 +846,18 @@ window.__ModuleLoader__.load({
 
 			const modelLine = meta?.model === null ? t('noModel') : modelLabel ? t('modelInfo', modelLabel) : '';
 
-			return h(
+			const node = h(
 				'div',
 				{
 					className: 'po-panel',
 					role: 'dialog',
 					'aria-label': t('title'),
+					style: {
+						left: box.left + 'px',
+						width: box.width + 'px',
+						bottom: box.bottom + 'px',
+						maxHeight: box.maxHeight + 'px',
+					},
 					onKeyDown: (event) => {
 						if (event.key === 'Escape') {
 							event.stopPropagation();
@@ -890,6 +952,8 @@ window.__ModuleLoader__.load({
 					),
 				),
 			);
+
+			return ReactDOM.createPortal(node, document.body);
 		}
 
 		// ----------------------------------------------------------------- css
@@ -905,10 +969,11 @@ window.__ModuleLoader__.load({
   border-radius:8px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);
   color:var(--dsw-alias-label-primary);font-size:12px;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.18);z-index:41}
 .po-toast-dot{width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-state-success-primary)}
-.po-panel{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:min(720px,calc(100% - 24px));container-type:inline-size;
+.po-anchor{width:100%;height:0;pointer-events:none}
+.po-panel{position:fixed;left:0;bottom:0;width:720px;container-type:inline-size;
   max-height:min(70vh,620px);display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:14px;
   background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);
-  box-shadow:0 16px 48px rgba(0,0,0,.32);z-index:40;box-sizing:border-box;overflow:hidden}
+  box-shadow:0 16px 48px rgba(0,0,0,.32);z-index:950;box-sizing:border-box;overflow:hidden}
 .po-head{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
 .po-spark{flex:0 0 auto}
 .po-title{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary);flex:0 1 auto;min-width:0;
@@ -1028,7 +1093,13 @@ window.__ModuleLoader__.load({
 				// 面板要拿到「此刻」的 draftRev 才能判断草稿是否被改过。
 				const PanelHost = (props) => {
 					const rev = props.useInput((snapshot) => snapshot.draftRev);
-					return h(Panel, { ...props, rev });
+					const anchorRef = React.useRef(null);
+					return h(
+						React.Fragment,
+						null,
+						h('div', { className: 'po-anchor', ref: anchorRef, 'aria-hidden': 'true' }),
+						h(Panel, { ...props, rev, anchorRef }),
+					);
 				};
 
 				registerSlot(SLOT_BUTTON, 'prompt-optimizer', 0, Button);
