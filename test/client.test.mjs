@@ -37,7 +37,7 @@ const requireStub = (id) => {
 assert.ok(captured, 'client.js must register a module');
 assert.equal(captured.id, '@infcel/dsh-prompt-optimizer');
 const mod = captured.factory(requireStub);
-const { createFrameParser, stripFence, DICT, pickLocale, scopeDraft } = mod.__test;
+const { createFrameParser, stripFence, DICT, pickLocale, scopeDraft, mergeInstruction } = mod.__test;
 
 const collect = () => {
 	const events = [];
@@ -162,4 +162,13 @@ test('scopeDraft: 无 chip 时按选区；有 chip 时一律整段并打标记',
 	assert.deepEqual(scopeDraft(draft, { start: 0, end: 0, draftRev: 2 }, 1), { draft, whole: true });
 	// 没有 occurrence 信息但切片长度对不上（越界）：退回整段
 	assert.deepEqual(scopeDraft(draft, { start: 5, end: 999, draftRev: 3 }, 0), { draft, whole: true });
+});
+
+test('常用指令：点同一句不会重复追加', () => {
+	assert.equal(mergeInstruction('', '再短一点'), '再短一点');
+	assert.equal(mergeInstruction('再短一点', '语气更直接'), '再短一点；语气更直接');
+	assert.equal(mergeInstruction('再短一点；语气更直接', '语气更直接'), '再短一点；语气更直接');
+	assert.equal(mergeInstruction('再短一点；语气更直接', '再短一点'), '再短一点；语气更直接');
+	assert.equal(mergeInstruction(' 再短一点 ； 语气更直接 ', '语气更直接'), '再短一点 ； 语气更直接');
+	assert.equal(mergeInstruction('已有内容', ''), '已有内容');
 });

@@ -44,6 +44,11 @@ window.__ModuleLoader__.load({
 				empty: '草稿是空的，先写一句再优化。',
 				instruction: '这次怎么改？',
 				instructionPlaceholder: '例如：再短一点，保留变量，加一个「不做」清单',
+				presetShort: '再短一点',
+				presetSpecific: '说得更具体',
+				presetNoList: '加「不做」清单',
+				presetFormat: '补输出格式',
+				presetTone: '语气更直接',
 				error: '优化失败',
 				tooLong: (n, max) => `草稿 ${n} 字，超过 ${max} 上限，先分段优化`,
 				retry: '重试',
@@ -98,6 +103,11 @@ window.__ModuleLoader__.load({
 				empty: 'The draft is empty. Write something first.',
 				instruction: 'What should change?',
 				instructionPlaceholder: 'e.g. shorter, keep variables, add a "don\'t" list',
+				presetShort: 'Shorter',
+				presetSpecific: 'More specific',
+				presetNoList: 'Add a don\'t list',
+				presetFormat: 'Spell out output format',
+				presetTone: 'More direct',
 				error: 'Optimization failed',
 				tooLong: (n, max) => `Draft is ${n} characters; the limit is ${max}. Optimize it in parts.`,
 				retry: 'Retry',
@@ -742,6 +752,37 @@ window.__ModuleLoader__.load({
 			});
 		}
 
+		const PRESET_KEYS = ['presetShort', 'presetSpecific', 'presetNoList', 'presetFormat', 'presetTone'];
+
+		// 点一下就追加，而不是替换：用户常想连着说「再短一点；语气更直接」。
+		// 已经出现过（按「；」切分后逐段比对）就不再加第二次，避免连点堆出重复词。
+		function mergeInstruction(current, text) {
+			const base = current.trim();
+			const item = text.trim();
+			if (item === '') return base;
+			if (base === '') return item;
+			const parts = base
+				.split('；')
+				.map((part) => part.trim())
+				.filter((part) => part !== '');
+			if (parts.includes(item)) return base;
+			return base + '；' + item;
+		}
+
+		function appendInstruction(text) {
+			const next = mergeInstruction(state.instruction, text);
+			if (next !== state.instruction) patch({ instruction: next });
+			if (instructionRef.current) {
+				instructionRef.current.focus();
+				const end = instructionRef.current.value.length;
+				try {
+					instructionRef.current.setSelectionRange(end, end);
+				} catch {
+					// 部分输入类型不支持选区。
+				}
+			}
+		}
+
 		function Panel(props) {
 			const open = useStore((snapshot) => snapshot.open);
 			const status = useStore((snapshot) => snapshot.status);
@@ -750,6 +791,7 @@ window.__ModuleLoader__.load({
 			const mode = useStore((snapshot) => snapshot.mode);
 			const modelLabel = useStore((snapshot) => snapshot.modelLabel);
 			const meta = useStore((snapshot) => snapshot.meta);
+			const instruction = useStore((snapshot) => snapshot.instruction);
 			const busy = status === 'preparing' || status === 'streaming';
 			const canReplace = status === 'done' && text.trim() !== '';
 			const anchorRef = props.anchorRef;
@@ -891,16 +933,37 @@ window.__ModuleLoader__.load({
 				h(ModeTabs),
 				h(WholeNote),
 				mode === 'iterate'
-					? h('input', {
-							className: 'po-instruction',
-							ref: (node) => {
-								instructionRef.current = node;
-							},
-							value: state.instruction,
-							placeholder: t('instructionPlaceholder'),
-							disabled: busy,
-							onChange: (event) => patch({ instruction: event.target.value }),
-						})
+					? h(
+							React.Fragment,
+							null,
+							h('input', {
+								className: 'po-instruction',
+								ref: (node) => {
+									instructionRef.current = node;
+								},
+								value: instruction,
+								placeholder: t('instructionPlaceholder'),
+								disabled: busy,
+								onChange: (event) => patch({ instruction: event.target.value }),
+							}),
+							h(
+								'div',
+								{ className: 'po-presets' },
+								...PRESET_KEYS.map((key) =>
+									h(
+										'button',
+										{
+											key,
+											type: 'button',
+											className: 'po-preset',
+											disabled: busy,
+											onClick: () => appendInstruction(t(key)),
+										},
+										t(key),
+									),
+								),
+							),
+						)
 					: null,
 				draft.trim() === '' && status === 'idle'
 					? h('div', { className: 'po-empty' }, t('empty'))
@@ -1004,6 +1067,12 @@ window.__ModuleLoader__.load({
 .po-instruction{height:30px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);
   color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;padding:0 10px;outline:none}
 .po-instruction:focus{border-color:var(--dsw-alias-brand-primary)}
+.po-presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:-2px}
+.po-preset{height:24px;padding:0 10px;border-radius:999px;border:1px solid var(--dsw-alias-border-l1);
+  background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11.5px;line-height:1;
+  cursor:pointer;display:inline-flex;align-items:center;appearance:none;-webkit-appearance:none}
+.po-preset:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-border-l2)}
+.po-preset:disabled{opacity:.55;cursor:default}
 .po-result{flex:1;min-height:132px;max-height:340px;resize:none;border-radius:10px;padding:10px 12px;
   border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);
   font:inherit;font-size:13px;line-height:1.6;outline:none;box-sizing:border-box;overflow-y:auto}
@@ -1118,7 +1187,7 @@ window.__ModuleLoader__.load({
 					if (controller) controller.abort();
 				}, 'dsh-prompt-optimizer: cleanup');
 			},
-			__test: { createFrameParser, stripFence, DICT, pickLocale, scopeDraft },
+			__test: { createFrameParser, stripFence, DICT, pickLocale, scopeDraft, mergeInstruction },
 		};
 	},
 });

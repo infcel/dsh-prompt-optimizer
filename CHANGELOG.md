@@ -5,6 +5,9 @@
 - **面板改为 portal + fixed 定位**：宿主把 composer 放在 `overflow:auto` 的滚动容器里，原先 `position:absolute` 的面板一旦高过卡片上方余量，头部与模式标签会被整条裁掉（0.2.2-rc.5 实测面板 top 到 -66）。现在面板经 `ReactDOM.createPortal` 挂到 `document.body`，按测量到的卡片位置摆位，`max-height` 取卡片上方可用高度，窗口变矮或草稿变高都不会再被切。
 - 面板位置在 `resize`、捕获阶段 `scroll` 与卡片尺寸变化（`ResizeObserver`）时重算；槽位里只保留一个 0 高的测量锚点。
 - `test/client.test.mjs` 补 `react-dom` 的 `createPortal` 桩。
+- **迭代模式加常用指令**：输入框下方一行 chip（再短一点 / 说得更具体 / 加「不做」清单 / 补输出格式 / 语气更直接），点一下追加到指令里而不是替换，光标留在末尾；中英双语。
+- 同一句 chip 重复点击不再叠加（按「；」切分逐段比对，已存在就不追加）。
+- 修 `instruction` 未订阅导致 chip 点击只改 state 不改输入框的问题（输入框改为受控于 store）。
 
 ## 1.1.2
 
