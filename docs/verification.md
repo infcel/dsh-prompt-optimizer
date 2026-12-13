@@ -17,6 +17,7 @@ node ../plugin-dev/scripts/plugin-check.mjs <tgz 解包目录> --strict
 | 日期 | 验证项 | 结果 |
 | --- | --- | --- |
 | 2026-12-06 | 单测 48 条 → 通过（portal 改动补 `react-dom` 桩） | 通过 |
+| 2026-12-13 | 单测 49 条 → 通过；`plugin-check . --strict` 与解包后的 tgz 均 0 WARN / 0 FAIL | 通过 |
 | 2026-12-06 | 真机（临时 web profile，DSH 0.2.2-rc.5）：面板改 portal + fixed 后父节点为 `body`，`top=99`、与输入框间隔 8px | 通过 |
 | 2026-12-06 | 真机：草稿加 14 行把输入框顶高，面板跟随上移，间隔仍是 8px（`ResizeObserver` 生效） | 通过 |
 | 2026-12-06 | 真机：把面板 `max-height` 压到 150px，顶部仍可见，不再被 `scroll-body` 切头 | 通过 |

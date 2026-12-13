@@ -1,6 +1,8 @@
 # 更新记录
 
-## 未发布
+## 1.1.3
+
+发布于 2026-12-13。
 
 - **面板改为 portal + fixed 定位**：宿主把 composer 放在 `overflow:auto` 的滚动容器里，原先 `position:absolute` 的面板一旦高过卡片上方余量，头部与模式标签会被整条裁掉（0.2.2-rc.5 实测面板 top 到 -66）。现在面板经 `ReactDOM.createPortal` 挂到 `document.body`，按测量到的卡片位置摆位，`max-height` 取卡片上方可用高度，窗口变矮或草稿变高都不会再被切。
 - 面板位置在 `resize`、捕获阶段 `scroll` 与卡片尺寸变化（`ResizeObserver`）时重算；槽位里只保留一个 0 高的测量锚点。
