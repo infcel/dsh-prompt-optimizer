@@ -252,3 +252,24 @@ test('optimize：认证被拒 → 原样回状态码与文案', async () => {
 	assert.equal(response.status, 403);
 	assert.equal(JSON.parse(response.body()).error.code, 'REJECTED');
 });
+
+test('optimize：0.3 WebServer 准入后传入 Peer → 不再读 connection.requestRejection', async () => {
+	const ctx = makeCtx({ llm: streamingLlm([{ type: 'text-delta', text: 'ok' }]) });
+	const originalGet = ctx.get;
+	ctx.get = (name) => (name === 'connection' ? undefined : originalGet(name));
+	const handlers = createHandlers(ctx);
+	const response = new FakeResponse();
+	await handlers.optimize(fakeRequest('POST', { prompt: '你好' }), response, { id: 'peer' });
+	assert.equal(response.status, 200);
+	assert.match(response.body(), /done/);
+});
+
+test('optimize：既无 Peer 也无 requestRejection → 503 GUARD_UNAVAILABLE', async () => {
+	const ctx = makeCtx({ llm: streamingLlm([]) });
+	ctx.get = () => ({});
+	const handlers = createHandlers(ctx);
+	const response = new FakeResponse();
+	await handlers.optimize(fakeRequest('POST', { prompt: '你好' }), response);
+	assert.equal(response.status, 503);
+	assert.equal(JSON.parse(response.body()).error.code, 'GUARD_UNAVAILABLE');
+});

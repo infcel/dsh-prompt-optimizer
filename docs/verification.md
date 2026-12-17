@@ -63,3 +63,5 @@ node ../plugin-dev/scripts/plugin-check.mjs <tgz 解包目录> --strict
 ## 验证环境
 
 DSH Desktop（`profile=desktop`），亮 / 暗两套主题，默认模型 DeepSeek-V4.1-Flash（随会话模型变化）。界面图为示意，颜色取自 `@deepseek-ai/dsh-client-ui-theme` 的真实 token。
+| 2026-12-18 | DSH 0.3.0-rc.3：engines 放宽后插件加载，面板（body + fixed）正常；单测 49 条通过；plugin-check --strict PASS | 通过 |
+| 2026-12-18 | DSH 0.3.0-rc.3 实测认证修复：`/meta` 200 返回模型；带会话 cookie 调 `/optimize` 200 且 SSE 出字；无 cookie → 401；单测 51 条通过 | 通过 |

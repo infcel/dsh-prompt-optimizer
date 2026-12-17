@@ -209,8 +209,13 @@ export function validateOptimize(body) {
 // handler
 // ---------------------------------------------------------------------------
 
-/** 认证 + 方法检查；通过返回 true。 */
-function guard(ctx, request, response) {
+/**
+ * 认证 + 方法检查；通过返回 true。
+ * DSH 0.3+：WebServer 已在路由准入时验完身份，并把 Peer 作为第三参传给 handler；
+ * 0.2：WebServer 不做准入，回落到 connection.requestRejection。
+ */
+function guard(ctx, request, response, peer) {
+	if (peer !== undefined) return true;
 	let connection;
 	try {
 		connection = ctx.get('connection');
@@ -236,8 +241,8 @@ function methodAllowed(request, response, allowed) {
 
 /** 建三个 handler；`ctx` 只需提供 `get`，单测里传假对象即可。 */
 export function createHandlers(ctx) {
-	async function meta(request, response) {
-		if (!guard(ctx, request, response)) return;
+	async function meta(request, response, peer) {
+		if (!guard(ctx, request, response, peer)) return;
 		if (!methodAllowed(request, response, ['GET'])) return;
 		let model = null;
 		try {
@@ -255,8 +260,8 @@ export function createHandlers(ctx) {
 		});
 	}
 
-	async function classify(request, response) {
-		if (!guard(ctx, request, response)) return;
+	async function classify(request, response, peer) {
+		if (!guard(ctx, request, response, peer)) return;
 		if (!methodAllowed(request, response, ['POST'])) return;
 		let body;
 		try {
@@ -270,8 +275,8 @@ export function createHandlers(ctx) {
 		sendJson(response, 200, { ok: true, resolvedMode: resolveMode(mode, prompt) });
 	}
 
-	async function optimize(request, response) {
-		if (!guard(ctx, request, response)) return;
+	async function optimize(request, response, peer) {
+		if (!guard(ctx, request, response, peer)) return;
 		if (!methodAllowed(request, response, ['POST'])) return;
 
 		let body;
@@ -383,9 +388,9 @@ export function apply(ctx) {
 	if (typeof webServer?.register !== 'function') return;
 	const handlers = createHandlers(ctx);
 	const disposers = [
-		webServer.register({ kind: 'exact', path: ROUTES.meta, handler: handlers.meta }),
-		webServer.register({ kind: 'exact', path: ROUTES.classify, handler: handlers.classify }),
-		webServer.register({ kind: 'exact', path: ROUTES.optimize, handler: handlers.optimize }),
+		webServer.register({ kind: 'exact', path: ROUTES.meta, auth: 'required', handler: handlers.meta }),
+		webServer.register({ kind: 'exact', path: ROUTES.classify, auth: 'required', handler: handlers.classify }),
+		webServer.register({ kind: 'exact', path: ROUTES.optimize, auth: 'required', handler: handlers.optimize }),
 	];
 	ctx.effect(() => () => disposers.forEach((dispose) => dispose?.()));
 }

@@ -1,5 +1,11 @@
 # 更新记录
 
+## 未发布
+
+- **兼容 DSH 0.3.0-rc.3**：`engines.dsh` 从 `>=0.2.0-rc.1 <0.3.0-0` 放宽到 `>=0.2.0-rc.1 <0.4.0-0`（旧上限把 0.3 的 bundle 直接判为 incompatible-version 而整包跳过）。
+- 面板测量祖先节点时把向上查找上限从 4 层提到 12 层，适配 0.3 新增的 `[data-slot-item]` / `[data-slot-children]` 包装层（display:contents，无布局盒，会被跳过）。
+- **认证适配 0.3**：0.3 移除了 `connection.requestRejection`，改为 WebServer 路由准入（`auth: 'required'`）并把 Peer 作为第三个参数传给 handler。路由声明 `auth: 'required'`；handler 收到 Peer 时直接放行（认证已由宿主完成），旧宿主仍回落到 `requestRejection`。
+
 ## 1.1.3
 
 发布于 2026-12-13。

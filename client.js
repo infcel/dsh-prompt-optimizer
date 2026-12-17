@@ -833,7 +833,7 @@ window.__ModuleLoader__.load({
 				if (observer) {
 					let target = el;
 					let node = el.parentElement;
-					for (let i = 0; node && i < 4; i += 1) {
+					for (let i = 0; node && i < 12; i += 1) {
 						if (node.getBoundingClientRect().height > 0) {
 							target = node;
 							break;
